@@ -829,6 +829,11 @@ static void smap_gather_stats(struct vm_area_struct *vma,
 {
 	const struct mm_walk_ops *smaps_walk_target_ops = &smaps_walk_ops;
 
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+	if (vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
+		return;
+#endif
+
 #ifdef CONFIG_SHMEM
 	/* In case of smaps_rollup, reset the value from previous vma */
 	mss->check_shmem_swap = false;
@@ -856,10 +861,6 @@ static void smap_gather_stats(struct vm_area_struct *vma,
 #endif
 	/* mmap_sem is held in m_start */
 	walk_page_vma(vma, smaps_walk_target_ops, mss);
-
-#ifdef CONFIG_KSU_SUSFS_SUS_MAP
-skip_sus_map_walk:
-#endif
 }
 
 /* Show the contents common for smaps and smaps_rollup */
@@ -909,15 +910,8 @@ static int show_smap(struct seq_file *m, void *v)
 
 #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 	if (vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file))) {
-		if (!rollup_mode) {
-			m_cache_vma(m, vma);
-			return 0;
-		}
-		if (!last_vma) {
-			m_cache_vma(m, vma);
-			return SEQ_SKIP;
-		}
-		goto skip_sus_map_walk;
+		m_cache_vma(m, vma);
+		return 0;
 	}
 #endif
 
